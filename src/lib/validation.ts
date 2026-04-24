@@ -15,19 +15,21 @@ export const publishMaterialSchema = z
     type: z.enum(["text", "image"]),
     title: z.string().trim().max(MAX_SESSION_TITLE_LENGTH).optional(),
     body: z.string().trim().max(5000).optional(),
-    imagePath: z.string().trim().max(500).optional()
+    imagePath: z.string().trim().min(1).max(500).optional()
   })
   .superRefine((data, ctx) => {
-    if (data.type === "text" && !data.body) {
+    if (data.type === "text" && (!data.body || data.body.length === 0)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Text material requires body"
+        path: ["body"],
+        message: "テキスト配布には本文が必要です"
       });
     }
     if (data.type === "image" && !data.imagePath) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Image material requires imagePath"
+        path: ["imagePath"],
+        message: "画像配布には画像パスが必要です"
       });
     }
   });

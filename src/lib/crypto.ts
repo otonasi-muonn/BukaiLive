@@ -26,7 +26,7 @@ export function verifyAdminToken(token: string, expectedHash: string): boolean {
 }
 
 export function createOverlayKey(sessionId: string): string {
-  return createHmac("sha256", env.adminTokenPepper()).update(sessionId).digest("hex");
+  return createHmac("sha256", env.overlayKeySecret()).update(sessionId).digest("hex");
 }
 
 export function verifyOverlayKey(sessionId: string, key: string): boolean {

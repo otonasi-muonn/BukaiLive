@@ -1,0 +1,13 @@
+html:has(.bukai-overlay-shell),
+html:has(.bukai-overlay-shell) body {
+  background: transparent !important;
+  color: #ffffff;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.bukai-overlay-shell {
+  min-height: 100vh;
+  background: transparent;
+}

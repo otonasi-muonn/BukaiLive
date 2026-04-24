@@ -2,15 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ConnectionStatusBanner } from "@/components/shared/ConnectionStatusBanner";
 import { CommentInput } from "@/features/comment/components/CommentInput";
 import { CommentList } from "@/features/comment/components/CommentList";
 import { useRealtimeComments } from "@/features/comment/hooks/useRealtimeComments";
 import { useRealtimeCurrentMaterial } from "@/features/material/hooks/useRealtimeCurrentMaterial";
 import { DisplayNameModal } from "@/features/audience/components/DisplayNameModal";
+import { DisplayNameEditor } from "@/features/audience/components/DisplayNameEditor";
 import { MaterialViewer } from "@/features/audience/components/MaterialViewer";
 import type { CommentRow, MaterialRow } from "@/types";
 
 const DISPLAY_NAME_STORAGE_KEY = "bukai-live-display-name";
+const AUDIENCE_COMMENT_WINDOW = 80;
 
 type AudienceClientProps = {
   sessionId: string;
@@ -26,17 +29,19 @@ export function AudienceClient({
   initialCurrentMaterial
 }: AudienceClientProps) {
   const router = useRouter();
-  const [displayName, setDisplayName] = useState("");
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [sessionEndedMessage, setSessionEndedMessage] = useState<string | null>(null);
+  const [postError, setPostError] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem(DISPLAY_NAME_STORAGE_KEY);
-    if (saved) {
-      setDisplayName(saved);
-    }
+    setDisplayName(saved ?? null);
+    setHydrated(true);
   }, []);
 
-  const { comments, sessionEnded } = useRealtimeComments({
+  const { comments, sessionEnded, status } = useRealtimeComments({
     initialComments,
     sessionId
   });
@@ -45,7 +50,10 @@ export function AudienceClient({
     initialMaterial: initialCurrentMaterial
   });
 
-  const latestComments = useMemo(() => [...comments].slice(-80), [comments]);
+  const latestComments = useMemo(
+    () => [...comments].slice(-AUDIENCE_COMMENT_WINDOW),
+    [comments]
+  );
 
   useEffect(() => {
     if (!sessionEnded) {
@@ -64,6 +72,12 @@ export function AudienceClient({
   };
 
   const post = async (body: string) => {
+    if (!displayName) {
+      setPostError("先に表示名を入力してください");
+      throw new Error("display name missing");
+    }
+    setPostError(null);
+
     const response = await fetch(`/api/sessions/${sessionId}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -80,15 +94,44 @@ export function AudienceClient({
     }
   };
 
+  const showDisplayNameModal = hydrated && !displayName;
+  const disableInput = sessionEnded || status === "error";
+
   return (
     <>
-      {!displayName ? <DisplayNameModal onSave={saveDisplayName} /> : null}
+      <ConnectionStatusBanner status={status} />
+
+      {showDisplayNameModal ? <DisplayNameModal onSave={saveDisplayName} /> : null}
+
+      <DisplayNameEditor
+        open={editorOpen}
+        initialValue={displayName ?? ""}
+        onClose={() => setEditorOpen(false)}
+        onSave={saveDisplayName}
+      />
+
       <main className="mx-auto min-h-screen w-full max-w-2xl space-y-4 bg-slate-100 p-4 pb-28">
         <header className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs text-slate-500">聴衆画面</p>
-          <h1 className="text-xl font-bold text-slate-900">{sessionTitle}</h1>
-          <p className="mt-1 text-xs text-slate-500">表示名: {displayName || "未設定"}</p>
-          {sessionEndedMessage ? <p className="mt-2 text-sm text-red-600">{sessionEndedMessage}</p> : null}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-slate-500">聴衆画面</p>
+              <h1 className="truncate text-xl font-bold text-slate-900">{sessionTitle}</h1>
+              <p className="mt-1 text-xs text-slate-500">
+                表示名: {displayName ?? "未設定"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditorOpen(true)}
+              className="shrink-0 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"
+              aria-label="表示名を変更"
+            >
+              ⚙ 表示名変更
+            </button>
+          </div>
+          {sessionEndedMessage ? (
+            <p className="mt-2 text-sm text-red-600">{sessionEndedMessage}</p>
+          ) : null}
         </header>
 
         <MaterialViewer material={currentMaterial} />
@@ -101,10 +144,10 @@ export function AudienceClient({
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-3 shadow-[0_-6px_20px_rgba(15,23,42,0.08)]">
         <div className="mx-auto w-full max-w-2xl">
-          <CommentInput onSubmit={post} />
+          <CommentInput onSubmit={post} disabled={disableInput} />
+          {postError ? <p className="mt-2 text-sm text-red-600">{postError}</p> : null}
         </div>
       </div>
     </>
   );
 }
-

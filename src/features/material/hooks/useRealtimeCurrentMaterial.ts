@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { MaterialRow } from "@/types";
 
+type RealtimePayload<T = Record<string, unknown>> = {
+  new: T;
+  old: Partial<T>;
+  eventType: "INSERT" | "UPDATE" | "DELETE";
+};
+
 type UseRealtimeCurrentMaterialOptions = {
   sessionId: string;
   initialMaterial: MaterialRow | null;
@@ -34,7 +40,7 @@ export function useRealtimeCurrentMaterial({
           table: "sessions",
           filter: `id=eq.${sessionId}`
         },
-        async (payload) => {
+        async (payload: RealtimePayload) => {
           const active = (payload.new as { is_active?: boolean }).is_active;
           if (active === false) {
             setSessionEnded(true);
@@ -83,4 +89,3 @@ export function useRealtimeCurrentMaterial({
 
   return { currentMaterial, setCurrentMaterial, sessionEnded };
 }
-

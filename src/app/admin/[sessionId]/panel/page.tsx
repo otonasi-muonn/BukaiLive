@@ -1,6 +1,6 @@
 import { AdminPanelClient } from "@/features/panel/components/AdminPanelClient";
 import { listComments } from "@/features/comment/api";
-import { getCurrentMaterial } from "@/features/material/api";
+import { getCurrentMaterial, getMaterialHistory } from "@/features/material/api";
 import { getSessionById } from "@/features/session/api";
 import { SessionEndedNotice } from "@/components/shared/SessionEndedNotice";
 import { AdminAccessDeniedNotice } from "@/components/shared/AdminAccessDeniedNotice";
@@ -11,6 +11,9 @@ import { canAccessAdminSession } from "@/features/auth/admin";
 type PageProps = {
   params: Promise<{ sessionId: string }>;
 };
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function AdminPanelPage({ params }: PageProps) {
   const { sessionId } = await params;
@@ -33,9 +36,10 @@ export default async function AdminPanelPage({ params }: PageProps) {
     );
   }
 
-  const [initialComments, initialCurrentMaterial] = await Promise.all([
+  const [initialComments, initialCurrentMaterial, initialMaterialHistory] = await Promise.all([
     listComments(sessionId),
-    getCurrentMaterial(sessionId)
+    getCurrentMaterial(sessionId),
+    getMaterialHistory(sessionId)
   ]);
 
   const baseUrl = appBaseUrl();
@@ -50,7 +54,7 @@ export default async function AdminPanelPage({ params }: PageProps) {
       overlayUrl={overlayUrl}
       initialComments={initialComments}
       initialCurrentMaterial={initialCurrentMaterial}
+      initialMaterialHistory={initialMaterialHistory}
     />
   );
 }
-
